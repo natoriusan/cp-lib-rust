@@ -3,11 +3,13 @@ pub struct AhoCorasick<const SIGMA: usize = 26> {
     next: Vec<[u32; SIGMA]>,
     fail: Vec<u32>,
     bfs_order: Vec<usize>,
+    ends: Vec<usize>,
 }
 
 impl<const SIGMA: usize> AhoCorasick<SIGMA> {
     pub fn new<P: IntoIterator<Item=usize>>(patterns: impl IntoIterator<Item=P>) -> Self {
         let mut next = vec![[0; SIGMA]];
+        let mut ends = vec![];
 
         for pattern in patterns {
             let mut idx = 0;
@@ -18,6 +20,7 @@ impl<const SIGMA: usize> AhoCorasick<SIGMA> {
                 }
                 idx = next[idx][i] as usize;
             }
+            ends.push(idx);
         }
 
         let mut fail = vec![0; next.len()];
@@ -48,6 +51,7 @@ impl<const SIGMA: usize> AhoCorasick<SIGMA> {
             next,
             fail,
             bfs_order,
+            ends,
         }
     }
 
@@ -65,8 +69,12 @@ impl<const SIGMA: usize> AhoCorasick<SIGMA> {
     }
 
     /// 0(空文字列)を含む
-    pub fn bfs_order(&self) ->  &[usize] {
+    pub fn bfs_order(&self) -> &[usize] {
         &self.bfs_order
+    }
+    
+    pub fn ends(&self) -> &[usize] {
+        &self.ends
     }
 }
 
