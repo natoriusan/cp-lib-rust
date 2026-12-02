@@ -328,3 +328,57 @@ impl ArgPoint {
         }
     }
 }
+
+
+pub struct Mat<M = ac_library::ModInt998244353>(std::marker::PhantomData<fn() -> M>);
+
+impl<M: ac_library::modint::ModIntBase> ac_library::Monoid for Mat<M> {
+    type S = Option<Vec<Vec<M>>>;
+
+    fn identity() -> Self::S {
+        None
+    }
+
+    fn binary_operation(a: &Self::S, b: &Self::S) -> Self::S {
+        match (a, b) {
+            (Some(a), Some(b)) => {
+                let mut r = vec![vec![M::new(0); a.len()]; a.len()];
+
+                for i in 0..a.len() {
+                    for k in 0..a.len() {
+                        let aik = a[i][k];
+                        if aik.val() == 0 { continue; }
+                        for j in 0..a.len() {
+                            r[i][j] += aik * b[k][j];
+                        }
+                    }
+                }
+
+                Some(r)
+            },
+            (a, None) => a.clone(),
+            (None, b) => b.clone(),
+        }
+    }
+}
+
+pub trait Power: ac_library::Monoid {
+    fn pow(a: Self::S, mut n: usize) -> Self::S {
+        let mut r = Self::identity();
+        let mut p = a;
+        loop {
+            if n&1 == 1 {
+                r = Self::binary_operation(&r, &p);
+            }
+
+            n >>= 1;
+            if n == 0 { break; }
+
+            p = Self::binary_operation(&p, &p);
+        }
+
+        r
+    }
+}
+
+impl<M: ac_library::Monoid> Power for M {}
