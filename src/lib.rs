@@ -3,6 +3,7 @@ pub mod input;
 pub mod math;
 pub mod misc;
 pub mod set;
+pub mod string;
 pub mod tree;
 
 #[macro_export]
