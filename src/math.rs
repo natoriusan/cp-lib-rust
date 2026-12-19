@@ -330,10 +330,15 @@ impl ArgPoint {
 }
 
 
-pub struct Mat<M = ac_library::ModInt998244353>(std::marker::PhantomData<fn() -> M>);
+pub trait Semigroup {
+    type S: Clone;
+    fn binary_operation(a: &Self::S, b: &Self::S) -> Self::S;
+}
 
-impl<M: ac_library::modint::ModIntBase> ac_library::Monoid for Mat<M> {
-    type S = Option<Vec<Vec<M>>>;
+pub struct WithId<M>(std::marker::PhantomData<fn() -> M>);
+
+impl<M: Semigroup> ac_library::Monoid for WithId<M> {
+    type S = Option<M::S>;
 
     fn identity() -> Self::S {
         None
@@ -341,29 +346,37 @@ impl<M: ac_library::modint::ModIntBase> ac_library::Monoid for Mat<M> {
 
     fn binary_operation(a: &Self::S, b: &Self::S) -> Self::S {
         match (a, b) {
-            (Some(a), Some(b)) => {
-                let mut r = vec![vec![M::new(0); a.len()]; a.len()];
-
-                for i in 0..a.len() {
-                    for k in 0..a.len() {
-                        let aik = a[i][k];
-                        if aik.val() == 0 { continue; }
-                        for j in 0..a.len() {
-                            r[i][j] += aik * b[k][j];
-                        }
-                    }
-                }
-
-                Some(r)
-            },
+            (Some(a), Some(b)) => Some(M::binary_operation(a, b)),
             (a, None) => a.clone(),
             (None, b) => b.clone(),
         }
     }
 }
 
+pub struct Mat<M = ac_library::ModInt998244353>(std::marker::PhantomData<fn() -> M>);
+
+impl<M: ac_library::modint::ModIntBase> Semigroup for Mat<M> {
+    type S = Vec<Vec<M>>;
+
+    fn binary_operation(a: &Self::S, b: &Self::S) -> Self::S {
+        let mut r = vec![vec![M::new(0); a.len()]; a.len()];
+        
+        for i in 0..a.len() {
+            for k in 0..a.len() {
+                let aik = a[i][k];
+                if aik.val() == 0 { continue; }
+                for j in 0..a.len() {
+                    r[i][j] += aik * b[k][j];
+                }
+            }
+        }
+        
+        r
+    }
+}
+
 pub trait Power: ac_library::Monoid {
-    fn pow(a: Self::S, mut n: usize) -> Self::S {
+    fn pow(a: Self::S, mut n: u64) -> Self::S {
         let mut r = Self::identity();
         let mut p = a;
         loop {
