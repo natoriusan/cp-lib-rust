@@ -80,16 +80,16 @@ pub fn split_segments(n: usize, mut l: usize, mut r: usize) -> impl Iterator<Ite
 // PersistentSegtree
 // https://atcoder.jp/contests/abc453/submissions/74915650
 #[derive(Clone, Debug)]
-struct Node<T> {
+struct PersistentSegtreeNode<T> {
     value: T,
-    children: (usize, usize)
+    children: (u32, u32)
 }
 
 #[derive(Debug)]
 pub struct PersistentSegtree<M: ac_library::Monoid> {
-    nodes: std::rc::Rc<std::cell::RefCell<Vec<Node<M::S>>>>,
-    root: usize,
-    n: usize,
+    nodes: std::rc::Rc<std::cell::RefCell<Vec<PersistentSegtreeNode<M::S>>>>,
+    root: u32,
+    n: u32,
 }
 
 impl<M: ac_library::Monoid> Clone for PersistentSegtree<M> {
@@ -104,10 +104,10 @@ impl<M: ac_library::Monoid> Clone for PersistentSegtree<M> {
 
 impl<M: ac_library::Monoid> PersistentSegtree<M> {
     pub fn new(n: usize) -> Self {
-        fn make_tree<M: ac_library::Monoid>(nodes: &mut Vec<Node<M::S>>, l: usize, r: usize) -> usize {
-            let mut node = Node {
+        fn make_tree<M: ac_library::Monoid>(nodes: &mut Vec<PersistentSegtreeNode<M::S>>, l: u32, r: u32) -> u32 {
+            let mut node = PersistentSegtreeNode {
                 value: M::identity(),
-                children: (usize::MAX, usize::MAX),
+                children: (u32::MAX, u32::MAX),
             };
             if l+1 < r {
                 node.children = (
@@ -117,22 +117,22 @@ impl<M: ac_library::Monoid> PersistentSegtree<M> {
             }
 
             nodes.push(node);
-            nodes.len()-1
+            nodes.len() as u32-1
         }
 
         assert!(n > 0);
         let mut nodes = Vec::with_capacity(n*3);
-        let root = make_tree::<M>(&mut nodes, 0, n);
+        let root = make_tree::<M>(&mut nodes, 0, n as u32);
         Self {
             nodes: std::rc::Rc::new(std::cell::RefCell::new(nodes)),
             root,
-            n,
+            n: n as u32,
         }
     }
 
     pub fn get(&self, p: usize) -> M::S {
-        fn get_tree<M: ac_library::Monoid>(nodes: &[Node<M::S>], p: usize, i: usize, l: usize, r: usize) -> M::S {
-            let node = &nodes[i];
+        fn get_tree<M: ac_library::Monoid>(nodes: &[PersistentSegtreeNode<M::S>], p: u32, i: u32, l: u32, r: u32) -> M::S {
+            let node = &nodes[i as usize];
             if l+1 < r {
                 if p < (l+r) / 2 {
                     get_tree::<M>(nodes, p, node.children.0, l, (l+r)/2)
@@ -144,47 +144,47 @@ impl<M: ac_library::Monoid> PersistentSegtree<M> {
             }
         }
 
-        assert!(p < self.n);
-        get_tree::<M>(&self.nodes.borrow(), p, self.root, 0, self.n)
+        assert!(p < self.n as usize);
+        get_tree::<M>(&self.nodes.borrow(), p as u32, self.root, 0, self.n)
     }
 
     #[must_use]
     pub fn set(&self, p: usize, x: M::S) -> Self {
-        fn set_tree<M: ac_library::Monoid>(nodes: &mut Vec<Node<M::S>>, p: usize, x: M::S, i: usize, l: usize, r: usize) -> usize {
+        fn set_tree<M: ac_library::Monoid>(nodes: &mut Vec<PersistentSegtreeNode<M::S>>, p: u32, x: M::S, i: u32, l: u32, r: u32) -> u32 {
             let new_node =
                 if l+1 < r {
-                    let (left, right) = nodes[i].children;
+                    let (left, right) = nodes[i as usize].children;
                     let children =
                         if p < (l+r)/2 {
                             (set_tree::<M>(nodes, p, x, left, l, (l+r)/2), right)
                         } else {
                             (left, set_tree::<M>(nodes, p, x, right, (l+r)/2, r))
                         };
-                    Node {
-                        value: M::binary_operation(&nodes[children.0].value, &nodes[children.1].value),
+                    PersistentSegtreeNode {
+                        value: M::binary_operation(&nodes[children.0 as usize].value, &nodes[children.1 as usize].value),
                         children,
                     }
                 } else {
-                    Node {
+                    PersistentSegtreeNode {
                         value: x,
-                        children: (usize::MAX, usize::MAX),
+                        children: (u32::MAX, u32::MAX),
                     }
                 };
             nodes.push(new_node);
-            nodes.len()-1
+            nodes.len() as u32-1
         }
 
-        assert!(p < self.n);
+        assert!(p < self.n as usize);
         Self {
             nodes: self.nodes.clone(),
-            root: set_tree::<M>(&mut self.nodes.borrow_mut(), p, x, self.root, 0, self.n),
+            root: set_tree::<M>(&mut self.nodes.borrow_mut(), p as u32, x, self.root, 0, self.n),
             n: self.n,
         }
     }
 
     pub fn prod<R: std::ops::RangeBounds<usize>>(&self, range: R) -> M::S {
-        fn prod_tree<M: ac_library::Monoid>(nodes: &[Node<M::S>], lb: usize, rb: usize, i: usize, l: usize, r: usize) -> M::S {
-            let node = &nodes[i];
+        fn prod_tree<M: ac_library::Monoid>(nodes: &[PersistentSegtreeNode<M::S>], lb: u32, rb: u32, i: u32, l: u32, r: u32) -> M::S {
+            let node = &nodes[i as usize];
             if lb <= l && r <= rb {
                 node.value.clone()
             } else if rb <= l || r <= lb {
@@ -198,7 +198,7 @@ impl<M: ac_library::Monoid> PersistentSegtree<M> {
             }
         }
 
-        use std::collections::Bound::*;
+        use std::ops::Bound::*;
         let lb = match range.start_bound() {
             Included(&l) => l,
             Excluded(&l) => l+1,
@@ -207,14 +207,14 @@ impl<M: ac_library::Monoid> PersistentSegtree<M> {
         let rb = match range.end_bound() {
             Included(&r) => r+1,
             Excluded(&r) => r,
-            Unbounded => self.n,
+            Unbounded => self.n as usize,
         };
-        assert!(lb <= rb && rb <= self.n);
+        assert!(lb <= rb && rb <= self.n as usize);
 
         if lb >= rb {
             M::identity()
         } else {
-            prod_tree::<M>(&self.nodes.borrow(), lb, rb, self.root, 0, self.n)
+            prod_tree::<M>(&self.nodes.borrow(), lb as u32, rb as u32, self.root, 0, self.n)
         }
     }
 }
